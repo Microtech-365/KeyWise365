@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
-  title: 'KeyWise',
+  title: 'KeyWise365',
   description: 'A secure and intelligent password manager.',
 };
 

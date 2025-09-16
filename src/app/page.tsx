@@ -15,7 +15,7 @@ export default function Home() {
         <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60 md:px-6">
           <div className="flex items-center gap-2 font-semibold">
             <Logo />
-            <span className="text-xl font-headline">KeyWise</span>
+            <span className="text-xl font-headline">KeyWise365</span>
           </div>
         </header>
         <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-8">
