@@ -20,6 +20,7 @@ import { auth } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { Logo } from '@/components/logo';
+import { useEffect } from 'react';
 
 const formSchema = z.object({
   email: z.string().email('Please enter a valid email.'),
@@ -46,13 +47,16 @@ export default function SignUpPage() {
     }
   };
 
-  if (error) {
-    toast({
-      title: 'Authentication Error',
-      description: error.message,
-      variant: 'destructive',
-    });
-  }
+  useEffect(() => {
+    if (error) {
+      toast({
+        title: 'Authentication Error',
+        description: error.message,
+        variant: 'destructive',
+      });
+    }
+  }, [error, toast]);
+
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
