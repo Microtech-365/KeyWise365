@@ -46,6 +46,9 @@ export default function Home() {
           </div>
         </section>
       </main>
+      <footer className="flex items-center justify-center p-4 border-t">
+        <p className="text-sm text-muted-foreground">© 2025 MICROTECH 365 LLC. All rights reserved.</p>
+      </footer>
     </div>
   );
 }

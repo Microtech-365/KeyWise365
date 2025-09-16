@@ -32,7 +32,10 @@ export default function AppLayout({
           </Button>
         </div>
       </header>
-      {children}
+      <div className='flex-1'>{children}</div>
+      <footer className="flex items-center justify-center p-4 border-t">
+        <p className="text-sm text-muted-foreground">© 2025 MICROTECH 365 LLC. All rights reserved.</p>
+      </footer>
     </div>
   );
 }
