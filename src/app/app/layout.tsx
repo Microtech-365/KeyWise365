@@ -1,3 +1,5 @@
+'use client';
+
 import { auth } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/logo';
