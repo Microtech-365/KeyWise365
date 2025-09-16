@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useCallback, useEffect } from 'react';
+import React, { createContext, useContext, useCallback, useEffect, useMemo } from 'react';
 import {
   collection,
   addDoc,
@@ -10,7 +10,6 @@ import {
   serverTimestamp,
   query,
   where,
-  orderBy,
 } from 'firebase/firestore';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import type { PasswordEntry } from '@/lib/types';
@@ -35,11 +34,23 @@ export function PasswordStoreProvider({ children }: { children: React.ReactNode 
   const { toast } = useToast();
 
   const passwordsRef = collection(db, 'passwords');
-  const userPasswordsQuery = user ? query(passwordsRef, where('userId', '==', user.uid), orderBy('createdAt', 'desc')) : null;
+  const userPasswordsQuery = user ? query(passwordsRef, where('userId', '==', user.uid)) : null;
 
   const [snapshot, loading, error] = useCollection(userPasswordsQuery);
 
-  const passwords = snapshot ? snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as (PasswordEntry & { id: string }))) : [];
+  const passwords = useMemo(() => {
+    if (!snapshot) return [];
+    const docs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as (PasswordEntry & { id: string })));
+    // Sort by createdAt descending
+    return docs.sort((a, b) => {
+        const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : 0;
+        const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : 0;
+        if (dateA > dateB) return -1;
+        if (dateA < dateB) return 1;
+        return 0;
+    });
+  }, [snapshot]);
+
 
   useEffect(() => {
     if (error) {
