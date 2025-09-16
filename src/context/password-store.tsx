@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useCallback } from 'react';
+import React, { createContext, useContext, useCallback, useEffect } from 'react';
 import {
   collection,
   addDoc,
@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import type { PasswordEntry } from '@/lib/types';
-import { toast } from '@/hooks/use-toast';
+import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { useAuth } from './auth-context';
 
@@ -32,6 +32,7 @@ const PasswordStoreContext = createContext<PasswordStoreContextType | undefined>
 
 export function PasswordStoreProvider({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading } = useAuth();
+  const { toast } = useToast();
 
   const passwordsRef = collection(db, 'passwords');
   const userPasswordsQuery = user ? query(passwordsRef, where('userId', '==', user.uid), orderBy('createdAt', 'desc')) : null;
@@ -40,13 +41,15 @@ export function PasswordStoreProvider({ children }: { children: React.ReactNode 
 
   const passwords = snapshot ? snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as (PasswordEntry & { id: string }))) : [];
 
-  if (error) {
-    toast({
-      title: "Error loading passwords",
-      description: error.message,
-      variant: "destructive"
-    });
-  }
+  useEffect(() => {
+    if (error) {
+      toast({
+        title: "Error loading passwords",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  }, [error, toast]);
 
   const addPassword = useCallback(async (passwordData: Omit<PasswordEntry, 'id'| 'loginHistory' | 'lastUsed'>) => {
     if (!user) {
@@ -65,7 +68,7 @@ export function PasswordStoreProvider({ children }: { children: React.ReactNode 
       console.error("Error adding document: ", e);
       toast({ title: 'Error', description: e.message, variant: 'destructive' });
     }
-  }, [user]);
+  }, [user, toast]);
 
   const updatePassword = useCallback(async (updatedPassword: Omit<PasswordEntry, 'loginHistory' | 'lastUsed'|'createdAt'> & { id: string }) => {
     const { id, ...data } = updatedPassword;
@@ -77,7 +80,7 @@ export function PasswordStoreProvider({ children }: { children: React.ReactNode 
       console.error("Error updating document: ", e);
       toast({ title: 'Error', description: e.message, variant: 'destructive' });
     }
-  }, []);
+  }, [toast]);
 
   const deletePassword = useCallback(async (id: string) => {
     const docRef = doc(db, 'passwords', id);
@@ -88,7 +91,7 @@ export function PasswordStoreProvider({ children }: { children: React.ReactNode 
       console.error("Error deleting document: ", e);
       toast({ title: 'Error', description: e.message, variant: 'destructive' });
     }
-  }, []);
+  }, [toast]);
 
   const recordLogin = useCallback(async (id: string) => {
     const password = passwords.find(p => p.id === id);
