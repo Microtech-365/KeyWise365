@@ -1,97 +1,125 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useCallback } from 'react';
+import {
+  collection,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  doc,
+  serverTimestamp,
+  query,
+  where,
+  orderBy,
+} from 'firebase/firestore';
+import { useCollection } from 'react-firebase-hooks/firestore';
 import type { PasswordEntry } from '@/lib/types';
-import { toast } from "@/hooks/use-toast";
-
-const STORAGE_KEY = 'keywise-passwords';
+import { toast } from '@/hooks/use-toast';
+import { db } from '@/lib/firebase';
+import { useAuth } from './auth-context';
 
 interface PasswordStoreContextType {
-  passwords: PasswordEntry[];
+  passwords: (PasswordEntry & { id: string })[];
   isLoading: boolean;
-  addPassword: (password: Omit<PasswordEntry, 'id' | 'loginHistory' | 'password'> & { password: string }) => void;
-  updatePassword: (password: Omit<PasswordEntry, 'loginHistory'>) => void;
-  deletePassword: (id: string) => void;
-  recordLogin: (id: string) => void;
+  addPassword: (password: Omit<PasswordEntry, 'id' | 'loginHistory' | 'lastUsed'>) => Promise<void>;
+  updatePassword: (password: Omit<PasswordEntry, 'loginHistory' | 'lastUsed' | 'createdAt'> & { id: string }) => Promise<void>;
+  deletePassword: (id: string) => Promise<void>;
+  recordLogin: (id: string) => Promise<void>;
   getLoginHistory: (id: string) => PasswordEntry['loginHistory'];
 }
 
 const PasswordStoreContext = createContext<PasswordStoreContextType | undefined>(undefined);
 
 export function PasswordStoreProvider({ children }: { children: React.ReactNode }) {
-  const [passwords, setPasswords] = useState<PasswordEntry[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { user, loading: authLoading } = useAuth();
 
-  useEffect(() => {
+  const passwordsRef = collection(db, 'passwords');
+  const userPasswordsQuery = user ? query(passwordsRef, where('userId', '==', user.uid), orderBy('createdAt', 'desc')) : null;
+
+  const [snapshot, loading, error] = useCollection(userPasswordsQuery);
+
+  const passwords = snapshot ? snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as (PasswordEntry & { id: string }))) : [];
+
+  if (error) {
+    toast({
+      title: "Error loading passwords",
+      description: error.message,
+      variant: "destructive"
+    });
+  }
+
+  const addPassword = useCallback(async (passwordData: Omit<PasswordEntry, 'id'| 'loginHistory' | 'lastUsed'>) => {
+    if (!user) {
+      toast({ title: 'Authentication Error', description: 'You must be logged in to add a password.', variant: 'destructive' });
+      return;
+    }
     try {
-      const storedPasswords = window.localStorage.getItem(STORAGE_KEY);
-      if (storedPasswords) {
-        setPasswords(JSON.parse(storedPasswords));
-      }
-    } catch (error) {
-      console.error("Failed to load passwords from local storage", error);
-      toast({
-        title: "Error",
-        description: "Could not load passwords from local storage.",
-        variant: "destructive"
+      await addDoc(passwordsRef, {
+        ...passwordData,
+        userId: user.uid,
+        createdAt: serverTimestamp(),
+        loginHistory: [],
       });
+      toast({ title: 'Success!', description: 'Password added successfully.' });
+    } catch (e: any) {
+      console.error("Error adding document: ", e);
+      toast({ title: 'Error', description: e.message, variant: 'destructive' });
     }
-    setIsLoading(false);
-  }, []);
+  }, [user]);
 
-  useEffect(() => {
-    if (!isLoading) {
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(passwords));
-      } catch (error) {
-        console.error("Failed to save passwords to local storage", error);
-        toast({
-          title: "Error",
-          description: "Could not save passwords to local storage.",
-          variant: "destructive"
-        });
-      }
+  const updatePassword = useCallback(async (updatedPassword: Omit<PasswordEntry, 'loginHistory' | 'lastUsed'|'createdAt'> & { id: string }) => {
+    const { id, ...data } = updatedPassword;
+    const docRef = doc(db, 'passwords', id);
+    try {
+      await updateDoc(docRef, data);
+      toast({ title: 'Success!', description: 'Password updated successfully.' });
+    } catch (e: any) {
+      console.error("Error updating document: ", e);
+      toast({ title: 'Error', description: e.message, variant: 'destructive' });
     }
-  }, [passwords, isLoading]);
-
-  const addPassword = useCallback((passwordData: Omit<PasswordEntry, 'id' | 'loginHistory' | 'password'> & { password: string }) => {
-    const newPassword: PasswordEntry = {
-      ...passwordData,
-      id: crypto.randomUUID(),
-      loginHistory: [],
-    };
-    setPasswords((prev) => [...prev, newPassword]);
   }, []);
 
-  const updatePassword = useCallback((updatedPassword: Omit<PasswordEntry, 'loginHistory'>) => {
-    setPasswords((prev) =>
-      prev.map((p) => (p.id === updatedPassword.id ? { ...p, ...updatedPassword } : p))
-    );
+  const deletePassword = useCallback(async (id: string) => {
+    const docRef = doc(db, 'passwords', id);
+    try {
+      await deleteDoc(docRef);
+      toast({ title: 'Deleted!', description: 'Password has been deleted.' });
+    } catch (e: any) {
+      console.error("Error deleting document: ", e);
+      toast({ title: 'Error', description: e.message, variant: 'destructive' });
+    }
   }, []);
 
-  const deletePassword = useCallback((id: string) => {
-    setPasswords((prev) => prev.filter((p) => p.id !== id));
-  }, []);
-
-  const recordLogin = useCallback((id: string) => {
-    setPasswords((prev) =>
-      prev.map((p) =>
-        p.id === id
-          ? {
-              ...p,
-              loginHistory: [...p.loginHistory, { date: new Date().toISOString() }],
-            }
-          : p
-      )
-    );
-  }, []);
-  
-  const getLoginHistory = useCallback((id: string) => {
+  const recordLogin = useCallback(async (id: string) => {
     const password = passwords.find(p => p.id === id);
-    return password ? password.loginHistory : [];
+    if (!password) return;
+
+    const docRef = doc(db, 'passwords', id);
+    const newHistoryEntry = { date: new Date().toISOString() };
+    const updatedHistory = [...(password.loginHistory || []), newHistoryEntry];
+    
+    try {
+      await updateDoc(docRef, { loginHistory: updatedHistory });
+    } catch (e: any) {
+      console.error("Error recording login: ", e);
+      // We don't toast here as it's a background operation
+    }
   }, [passwords]);
 
-  const value = { passwords, isLoading, addPassword, updatePassword, deletePassword, recordLogin, getLoginHistory };
+  const getLoginHistory = useCallback((id: string) => {
+    const password = passwords.find(p => p.id === id);
+    return password ? password.loginHistory || [] : [];
+  }, [passwords]);
+
+  const value = {
+    passwords,
+    isLoading: authLoading || loading,
+    addPassword,
+    updatePassword,
+    deletePassword,
+    recordLogin,
+    getLoginHistory,
+  };
 
   return (
     <PasswordStoreContext.Provider value={value}>

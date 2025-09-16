@@ -23,7 +23,8 @@ import {
 } from '@/components/ui/select';
 import { CATEGORIES } from '@/lib/constants';
 import type { PasswordEntry } from '@/lib/types';
-import { useToast } from '@/hooks/use-toast';
+import { Loader2 } from 'lucide-react';
+import { useState } from 'react';
 
 const formSchema = z.object({
   name: z.string().min(1, 'Name is required.'),
@@ -36,13 +37,13 @@ const formSchema = z.object({
 type FormData = z.infer<typeof formSchema>;
 
 interface PasswordFormProps {
-  existingPassword?: PasswordEntry;
+  existingPassword?: PasswordEntry & { id: string };
   onFinished: () => void;
 }
 
 export function PasswordForm({ existingPassword, onFinished }: PasswordFormProps) {
   const { addPassword, updatePassword } = usePasswordStore();
-  const { toast } = useToast();
+  const [isLoading, setIsLoading] = useState(false);
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -63,14 +64,14 @@ export function PasswordForm({ existingPassword, onFinished }: PasswordFormProps
         },
   });
 
-  const onSubmit = (data: FormData) => {
+  const onSubmit = async (data: FormData) => {
+    setIsLoading(true);
     if (existingPassword) {
-      updatePassword({ ...data, id: existingPassword.id });
-      toast({ title: 'Success!', description: 'Password updated successfully.' });
+      await updatePassword({ ...data, id: existingPassword.id });
     } else {
-      addPassword(data);
-      toast({ title: 'Success!', description: 'Password added successfully.' });
+      await addPassword(data);
     }
+    setIsLoading(false);
     onFinished();
   };
 
@@ -153,7 +154,8 @@ export function PasswordForm({ existingPassword, onFinished }: PasswordFormProps
             </FormItem>
           )}
         />
-        <Button type="submit" className="w-full">
+        <Button type="submit" className="w-full" disabled={isLoading}>
+          {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {existingPassword ? 'Save Changes' : 'Save Password'}
         </Button>
       </form>

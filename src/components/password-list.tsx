@@ -20,7 +20,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import {
     AlertDialog,
@@ -39,22 +38,22 @@ import { Copy, FileClock, FilePenLine, MoreHorizontal, Trash2 } from 'lucide-rea
 import { Badge } from './ui/badge';
 
 interface PasswordListProps {
-  passwords: PasswordEntry[];
+  passwords: (PasswordEntry & {id: string})[];
 }
 
 export function PasswordList({ passwords }: PasswordListProps) {
   const { deletePassword, recordLogin, getLoginHistory } = usePasswordStore();
   const { toast } = useToast();
-  const [editingPassword, setEditingPassword] = useState<PasswordEntry | null>(null);
+  const [editingPassword, setEditingPassword] = useState<(PasswordEntry & {id: string}) | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [historyPassword, setHistoryPassword] = useState<PasswordEntry | null>(null);
+  const [historyPassword, setHistoryPassword] = useState<(PasswordEntry & {id: string}) | null>(null);
 
   const handleCopy = (text: string, type: string) => {
     navigator.clipboard.writeText(text);
     toast({ title: 'Copied!', description: `${type} copied to clipboard.` });
   };
 
-  const handleCopyAndRecord = (passwordEntry: PasswordEntry, type: 'Username' | 'Password') => {
+  const handleCopyAndRecord = (passwordEntry: (PasswordEntry & {id: string}), type: 'Username' | 'Password') => {
       const text = type === 'Username' ? passwordEntry.username : passwordEntry.password;
       if (text) {
         handleCopy(text, type);
@@ -145,15 +144,16 @@ export function PasswordList({ passwords }: PasswordListProps) {
             <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
             <AlertDialogDescription>
                 This action cannot be undone. This will permanently delete this password
-                from your local storage.
+                from your vault.
             </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-                onClick={() => {
-                if(deletingId) deletePassword(deletingId);
-                toast({ title: 'Deleted!', description: 'Password has been deleted.' });
+                onClick={async () => {
+                  if (deletingId) {
+                    await deletePassword(deletingId);
+                  }
                 }}
             >
                 Continue
